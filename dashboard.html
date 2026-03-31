@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Onelab — Payments Reconciliation Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swapfamily=Geist+Mono:wght@400;500https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swapdisplay=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0f0f5;
+    --muted: #6b6b80;
+    --accent: #4f8fff;
+    --gap1: #f59e0b;
+    --gap2: #a78bfa;
+    --gap3: #f87171;
+    --gap4: #34d399;
+    --ok: #22c55e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Geist', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID NOISE BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,143,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,143,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* HEADER */
+  header {
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .header-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .logo-row { display: flex; align-items: center; gap: 12px; }
+  .logo-dot { width: 10px; height: 10px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 12px var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .header-meta { font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--muted); text-align: right; }
+  .header-meta strong { color: var(--text); }
+
+  /* METRIC CARDS ROW */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .metric:hover { border-color: rgba(255,255,255,0.15); }
+  .metric::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-color, var(--accent));
+  }
+  .metric-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .metric-value { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: var(--accent-color, var(--text)); }
+  .metric-sub { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* SECTION */
+  .section { margin-bottom: 40px; }
+  .section-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .gap-badge {
+    font-family: 'Geist Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--gap-color, var(--border));
+    color: var(--gap-color, var(--muted));
+  }
+  .section-title { font-size: 16px; font-weight: 700; }
+  .section-desc { font-size: 13px; color: var(--muted); margin-left: auto; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    font-family: 'Geist Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  tbody tr {
+    border-top: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody td {
+    padding: 11px 14px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(255,255,255,0.06);
+  }
+  .tag-warn { background: rgba(245,158,11,0.15); color: var(--gap1); }
+  .tag-danger { background: rgba(248,113,113,0.15); color: var(--gap3); }
+  .tag-info { background: rgba(167,139,250,0.15); color: var(--gap2); }
+  .tag-ok { background: rgba(52,211,153,0.15); color: var(--gap4); }
+
+  /* CHARTS ROW */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  @media (max-width: 700px) { .charts-row { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .chart-title { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 16px; letter-spacing: 0.5px; text-transform: uppercase; font-size: 11px; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* GAP MAP VISUAL */
+  .gap-map {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+  .gap-map-title { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 20px; letter-spacing: 1px; text-transform: uppercase; font-size: 11px; }
+  .gap-map-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (max-width: 600px) { .gap-map-grid { grid-template-columns: 1fr; } }
+  .gap-card {
+    border-radius: 10px;
+    padding: 18px 20px;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+  .gap-card::after {
+    content: attr(data-num);
+    position: absolute;
+    right: 16px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 64px;
+    font-weight: 800;
+    opacity: 0.06;
+    font-family: 'Geist', sans-serif;
+  }
+  .gap-card-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
+  .gap-card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .gap-card-detail { font-family: 'Geist Mono', monospace; font-size: 12px; opacity: 0.7; }
+  .gap-card-count { font-size: 32px; font-weight: 800; margin-top: 8px; }
+
+  .gc1 { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); color: var(--gap1); }
+  .gc2 { background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.3); color: var(--gap2); }
+  .gc3 { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.3); color: var(--gap3); }
+  .gc4 { background: rgba(52,211,153,0.08); border-color: rgba(52,211,153,0.3); color: var(--gap4); }
+
+  /* FOOTER */
+  footer { border-top: 1px solid var(--border); padding: 24px 0; text-align: center; }
+  footer p { font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  /* ANIMATIONS */
+  .fade-in { opacity: 0; transform: translateY(16px); animation: fadeIn 0.5s forwards; }
+  @keyframes fadeIn { to { opacity:1; transform:translateY(0); } }
+  .fade-in:nth-child(1){animation-delay:0.05s}
+  .fade-in:nth-child(2){animation-delay:0.1s}
+  .fade-in:nth-child(3){animation-delay:0.15s}
+  .fade-in:nth-child(4){animation-delay:0.2s}
+  .fade-in:nth-child(5){animation-delay:0.25s}
+  .fade-in:nth-child(6){animation-delay:0.3s}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="logo-row" style="margin-bottom:8px;">
+          <div class="logo-dot"></div>
+          <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);">ONELAB PAYMENTS</span>
+        </div>
+        <h1>Reconciliation <span>Dashboard</span></h1>
+      </div>
+      <div class="header-meta">
+        <div>Period: <strong>January 2024</strong></div>
+        <div>Generated: <strong id="gen-date"></strong></div>
+        <div style="margin-top:6px;">
+          <span style="display:inline-block;width:8px;height:8px;background:#f87171;border-radius:50%;margin-right:4px;"></span>
+          <strong style="color:#f87171;">4 gaps detected</strong>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- METRIC CARDS -->
+  <div class="metrics">
+    <div class="metric fade-in" style="--accent-color:#4f8fff;">
+      <div class="metric-label">Platform Total</div>
+      <div class="metric-value">₹1,26,027</div>
+      <div class="metric-sub">50 transactions</div>
+    </div>
+    <div class="metric fade-in" style="--accent-color:#4f8fff;">
+      <div class="metric-label">Bank Total</div>
+      <div class="metric-value">₹1,26,685</div>
+      <div class="metric-sub">52 settlement rows</div>
+    </div>
+    <div class="metric fade-in" style="--accent-color:#f87171;">
+      <div class="metric-label">Book Gap</div>
+      <div class="metric-value" style="color:#f87171;">−₹658</div>
+      <div class="metric-sub">bank shows more</div>
+    </div>
+    <div class="metric fade-in" style="--accent-color:#f59e0b;">
+      <div class="metric-label">Next-Month</div>
+      <div class="metric-value" style="color:#f59e0b;">1</div>
+      <div class="metric-sub">TXN0005</div>
+    </div>
+    <div class="metric fade-in" style="--accent-color:#a78bfa;">
+      <div class="metric-label">Rounding Diff</div>
+      <div class="metric-value" style="color:#a78bfa;">₹0.01</div>
+      <div class="metric-sub">TXN0012</div>
+    </div>
+    <div class="metric fade-in" style="--accent-color:#f87171;">
+      <div class="metric-label">Duplicates</div>
+      <div class="metric-value" style="color:#f87171;">1</div>
+      <div class="metric-sub">TXN0023 × 2</div>
+    </div>
+  </div>
+
+  <!-- GAP MAP -->
+  <div class="gap-map fade-in">
+    <div class="gap-map-title">Gap Map — Where the books break</div>
+    <div class="gap-map-grid">
+      <div class="gap-card gc1" data-num="1">
+        <div class="gap-card-label">Gap 1</div>
+        <div class="gap-card-title">Next-month settlement</div>
+        <div class="gap-card-detail">TXN0005 · ₹559.11 · settled Feb 03</div>
+        <div class="gap-card-count">1 txn</div>
+      </div>
+      <div class="gap-card gc2" data-num="2">
+        <div class="gap-card-label">Gap 2</div>
+        <div class="gap-card-title">Rounding difference</div>
+        <div class="gap-card-detail">TXN0012 · ₹1749.31 vs ₹1749.30</div>
+        <div class="gap-card-count">₹0.01</div>
+      </div>
+      <div class="gap-card gc3" data-num="3">
+        <div class="gap-card-label">Gap 3</div>
+        <div class="gap-card-title">Duplicate settlement</div>
+        <div class="gap-card-detail">TXN0023 · SET0023 + SET0023B</div>
+        <div class="gap-card-count">+₹1,408</div>
+      </div>
+      <div class="gap-card gc4" data-num="4">
+        <div class="gap-card-label">Gap 4</div>
+        <div class="gap-card-title">Orphan refund</div>
+        <div class="gap-card-detail">TXN9999 · no original transaction</div>
+        <div class="gap-card-count">−₹750</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-row">
+    <div class="chart-card fade-in">
+      <div class="chart-title">Gaps by type</div>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card fade-in">
+      <div class="chart-title">Platform vs Bank totals (₹)</div>
+      <div class="chart-wrap"><canvas id="pieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- GAP 1 TABLE -->
+  <div class="section fade-in">
+    <div class="section-header">
+      <span class="gap-badge" style="--gap-color:var(--gap1);">GAP 1</span>
+      <span class="section-title">Next-Month Settlements</span>
+      <span class="section-desc">Jan txn settled in Feb or later</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>TXN ID</th><th>CUSTOMER</th><th>AMOUNT</th><th>TXN DATE</th><th>SETTLE DATE</th><th>STATUS</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="tag tag-warn">TXN0005</span></td>
+            <td>CUST008</td>
+            <td>₹559.11</td>
+            <td>2024-01-01</td>
+            <td style="color:var(--gap1);font-weight:600;">2024-02-03</td>
+            <td><span class="tag tag-warn">late</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- GAP 2 TABLE -->
+  <div class="section fade-in">
+    <div class="section-header">
+      <span class="gap-badge" style="--gap-color:var(--gap2);">GAP 2</span>
+      <span class="section-title">Rounding Differences</span>
+      <span class="section-desc">Invisible per row — visible when summed</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>TXN ID</th><th>PLATFORM AMOUNT</th><th>SETTLED AMOUNT</th><th>DIFFERENCE</th><th>STATUS</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="tag tag-info">TXN0012</span></td>
+            <td>₹1,749.31</td>
+            <td>₹1,749.30</td>
+            <td style="color:var(--gap2);font-weight:600;">₹0.01</td>
+            <td><span class="tag tag-info">rounding</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- GAP 3 TABLE -->
+  <div class="section fade-in">
+    <div class="section-header">
+      <span class="gap-badge" style="--gap-color:var(--gap3);">GAP 3</span>
+      <span class="section-title">Duplicate Settlements</span>
+      <span class="section-desc">Same transaction settled twice by bank</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>SETTLEMENT ID</th><th>TXN REF</th><th>SETTLED AMOUNT</th><th>SETTLE DATE</th><th>BANK REF</th><th>STATUS</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>SET0023</td>
+            <td><span class="tag tag-danger">TXN0023</span></td>
+            <td>₹1,408.19</td>
+            <td>2024-01-23</td>
+            <td style="color:var(--muted);">BANK40007</td>
+            <td><span class="tag tag-ok">original</span></td>
+          </tr>
+          <tr style="background:rgba(248,113,113,0.04);">
+            <td>SET0023B</td>
+            <td><span class="tag tag-danger">TXN0023</span></td>
+            <td>₹1,408.19</td>
+            <td>2024-01-23</td>
+            <td style="color:var(--muted);">BANK99999</td>
+            <td><span class="tag tag-danger">duplicate</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- GAP 4 TABLE -->
+  <div class="section fade-in">
+    <div class="section-header">
+      <span class="gap-badge" style="--gap-color:var(--gap4);">GAP 4</span>
+      <span class="section-title">Orphan Refunds</span>
+      <span class="section-desc">Settlement with no matching original transaction</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>SETTLEMENT ID</th><th>TXN REF</th><th>SETTLED AMOUNT</th><th>SETTLE DATE</th><th>BANK REF</th><th>STATUS</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>SET9999</td>
+            <td><span class="tag tag-ok">TXN9999</span></td>
+            <td style="color:var(--gap4);font-weight:600;">−₹750.00</td>
+            <td>2024-01-15</td>
+            <td style="color:var(--muted);">BANK00001</td>
+            <td><span class="tag tag-ok">orphan refund</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ALL TRANSACTIONS TABLE -->
+  <div class="section fade-in">
+    <div class="section-header">
+      <span class="gap-badge" style="--gap-color:var(--accent);">ALL</span>
+      <span class="section-title">All Transactions</span>
+      <span class="section-desc">50 platform records — January 2024</span>
+    </div>
+    <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+      <table>
+        <thead><tr>
+          <th>TXN ID</th><th>CUSTOMER</th><th>AMOUNT</th><th>DATE</th><th>STATUS</th><th>FLAG</th>
+        </tr></thead>
+        <tbody id="all-txn-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <p>Onelab — AI Fitness Assessment · Payments Reconciliation · January 2024 · 4 gaps detected</p>
+  </footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// Date
+document.getElementById('gen-date').textContent = new Date().toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'});
+
+// All transactions data
+const allTxn = [
+  {id:'TXN0001',cust:'CUST009',amt:645.52,date:'2024-01-21',flag:''},
+  {id:'TXN0002',cust:'CUST004',amt:1193.73,date:'2024-01-08',flag:''},
+  {id:'TXN0003',cust:'CUST018',amt:3729.27,date:'2024-01-22',flag:''},
+  {id:'TXN0004',cust:'CUST002',amt:2993.41,date:'2024-01-03',flag:''},
+  {id:'TXN0005',cust:'CUST008',amt:559.11,date:'2024-01-01',flag:'gap1'},
+  {id:'TXN0006',cust:'CUST018',amt:3049.89,date:'2024-01-17',flag:''},
+  {id:'TXN0007',cust:'CUST018',amt:3608.50,date:'2024-01-07',flag:''},
+  {id:'TXN0008',cust:'CUST019',amt:1180.16,date:'2024-01-14',flag:''},
+  {id:'TXN0009',cust:'CUST001',amt:4066.21,date:'2024-01-09',flag:''},
+  {id:'TXN0010',cust:'CUST014',amt:4048.51,date:'2024-01-25',flag:''},
+  {id:'TXN0011',cust:'CUST007',amt:1461.57,date:'2024-01-11',flag:''},
+  {id:'TXN0012',cust:'CUST003',amt:1749.31,date:'2024-01-25',flag:'gap2'},
+  {id:'TXN0013',cust:'CUST012',amt:573.91,date:'2024-01-13',flag:''},
+  {id:'TXN0014',cust:'CUST002',amt:1396.15,date:'2024-01-20',flag:''},
+  {id:'TXN0015',cust:'CUST004',amt:2351.18,date:'2024-01-24',flag:''},
+  {id:'TXN0016',cust:'CUST010',amt:486.12,date:'2024-01-13',flag:''},
+  {id:'TXN0017',cust:'CUST012',amt:3180.34,date:'2024-01-27',flag:''},
+  {id:'TXN0018',cust:'CUST003',amt:1042.21,date:'2024-01-19',flag:''},
+  {id:'TXN0019',cust:'CUST010',amt:3340.19,date:'2024-01-02',flag:''},
+  {id:'TXN0020',cust:'CUST004',amt:4291.06,date:'2024-01-03',flag:''},
+  {id:'TXN0021',cust:'CUST012',amt:1462.07,date:'2024-01-13',flag:''},
+  {id:'TXN0022',cust:'CUST007',amt:1913.89,date:'2024-01-06',flag:''},
+  {id:'TXN0023',cust:'CUST003',amt:1408.19,date:'2024-01-22',flag:'gap3'},
+  {id:'TXN0024',cust:'CUST018',amt:3211.39,date:'2024-01-20',flag:''},
+  {id:'TXN0025',cust:'CUST015',amt:1299.57,date:'2024-01-24',flag:''},
+  {id:'TXN0026',cust:'CUST018',amt:1422.74,date:'2024-01-13',flag:''},
+  {id:'TXN0027',cust:'CUST002',amt:3454.61,date:'2024-01-08',flag:''},
+  {id:'TXN0028',cust:'CUST011',amt:4126.83,date:'2024-01-08',flag:''},
+  {id:'TXN0029',cust:'CUST007',amt:1411.93,date:'2024-01-13',flag:''},
+  {id:'TXN0030',cust:'CUST011',amt:4394.20,date:'2024-01-19',flag:''},
+  {id:'TXN0031',cust:'CUST013',amt:3311.65,date:'2024-01-07',flag:''},
+  {id:'TXN0032',cust:'CUST009',amt:2348.37,date:'2024-01-21',flag:''},
+  {id:'TXN0033',cust:'CUST018',amt:1308.47,date:'2024-01-05',flag:''},
+  {id:'TXN0034',cust:'CUST019',amt:1387.43,date:'2024-01-18',flag:''},
+  {id:'TXN0035',cust:'CUST013',amt:4499.33,date:'2024-01-14',flag:''},
+  {id:'TXN0036',cust:'CUST005',amt:1174.67,date:'2024-01-12',flag:''},
+  {id:'TXN0037',cust:'CUST002',amt:2518.23,date:'2024-01-17',flag:''},
+  {id:'TXN0038',cust:'CUST006',amt:637.28,date:'2024-01-28',flag:''},
+  {id:'TXN0039',cust:'CUST020',amt:3434.36,date:'2024-01-26',flag:''},
+  {id:'TXN0040',cust:'CUST020',amt:1985.36,date:'2024-01-03',flag:''},
+  {id:'TXN0041',cust:'CUST018',amt:2692.66,date:'2024-01-15',flag:''},
+  {id:'TXN0042',cust:'CUST004',amt:4717.91,date:'2024-01-28',flag:''},
+  {id:'TXN0043',cust:'CUST009',amt:4435.46,date:'2024-01-22',flag:''},
+  {id:'TXN0044',cust:'CUST004',amt:3240.71,date:'2024-01-25',flag:''},
+  {id:'TXN0045',cust:'CUST015',amt:2230.35,date:'2024-01-10',flag:''},
+  {id:'TXN0046',cust:'CUST009',amt:4773.70,date:'2024-01-01',flag:''},
+  {id:'TXN0047',cust:'CUST017',amt:3833.61,date:'2024-01-17',flag:''},
+  {id:'TXN0048',cust:'CUST010',amt:4365.54,date:'2024-01-04',flag:''},
+  {id:'TXN0049',cust:'CUST020',amt:3230.85,date:'2024-01-27',flag:''},
+  {id:'TXN0050',cust:'CUST006',amt:848.91,date:'2024-01-07',flag:''},
+];
+
+const flagMap = {
+  gap1: ['tag-warn','next-month'],
+  gap2: ['tag-info','rounding'],
+  gap3: ['tag-danger','duplicate'],
+  gap4: ['tag-ok','orphan'],
+};
+
+const tbody = document.getElementById('all-txn-body');
+allTxn.forEach(t => {
+  const f = flagMap[t.flag];
+  tbody.innerHTML += `<tr>
+    <td><span class="tag ${t.flag ? 'tag-warn' : ''}" style="${t.flag?'':'color:var(--muted)'}">${t.id}</span></td>
+    <td style="color:var(--muted)">${t.cust}</td>
+    <td>₹${t.amt.toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+    <td style="color:var(--muted)">${t.date}</td>
+    <td><span class="tag tag-ok" style="color:var(--ok)">processed</span></td>
+    <td>${f ? `<span class="tag ${f[0]}">${f[1]}</span>` : '<span style="color:var(--muted);font-size:11px;">—</span>'}</td>
+  </tr>`;
+});
+
+// BAR CHART
+new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Next-month', 'Rounding', 'Duplicate', 'Orphan refund'],
+    datasets: [{
+      data: [1, 1, 1, 1],
+      backgroundColor: ['#f59e0b','#a78bfa','#f87171','#34d399'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#6b6b80', font: { size: 11 } } },
+      y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#6b6b80', stepSize: 1 }, min: 0, max: 2 }
+    }
+  }
+});
+
+// PIE CHART
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Platform ₹1,26,027', 'Bank ₹1,26,685'],
+    datasets: [{
+      data: [126027, 126685],
+      backgroundColor: ['#4f8fff','#f87171'],
+      borderColor: '#111118',
+      borderWidth: 3,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#6b6b80', font: { size: 11 }, padding: 16, boxWidth: 12, borderRadius: 3 } }
+    }
+  }
+});
+</script>
+</body>
+</html>
